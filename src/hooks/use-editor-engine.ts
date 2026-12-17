@@ -1,5 +1,6 @@
 import { useEffect, useRef, useCallback, useState, useMemo, type RefObject } from "react";
 import { getLanguage } from "../languages";
+import { DARK_COLORS } from "@particle-academy/fancy-file-commons";
 import { getTheme } from "../themes";
 import { highlightCode } from "../engine/highlight";
 import { lineColumnToOffset } from "../engine/position";
@@ -48,28 +49,8 @@ export interface UseEditorEngineReturn {
   scrollLeft: number;
 }
 
-const DEFAULT_COLORS: ThemeColors = {
-  background: "#18181b",
-  foreground: "#e4e4e7",
-  gutterBackground: "#18181b",
-  gutterForeground: "#52525b",
-  gutterBorder: "#27272a",
-  activeLineBackground: "#27272a",
-  selectionBackground: "#1e3a5f",
-  cursorColor: "#60a5fa",
-  keyword: "#c084fc",
-  string: "#34d399",
-  comment: "#71717a",
-  number: "#fbbf24",
-  operator: "#22d3ee",
-  function: "#60a5fa",
-  type: "#fbbf24",
-  tag: "#f87171",
-  attribute: "#fbbf24",
-  attributeValue: "#34d399",
-  punctuation: "#a1a1aa",
-  variable: "#e4e4e7",
-};
+// An unregistered theme name draws with the dark palette, the one copy of it.
+const DEFAULT_COLORS: ThemeColors = DARK_COLORS;
 
 export function useEditorEngine({
   value,
