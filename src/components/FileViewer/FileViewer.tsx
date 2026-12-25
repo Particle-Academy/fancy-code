@@ -224,7 +224,7 @@ function OfficeFile({
   if (document !== undefined) return <View document={document} filename={filename} frameProps={frameProps} />;
   if (state.status === "read") return <View document={state.document} filename={filename} frameProps={frameProps} />;
   if (state.status === "reading") {
-    return <div className="flex h-full items-center justify-center p-6 text-sm text-[color:var(--fancy-text-muted,var(--color-zinc-500))] dark:text-[color:var(--fancy-text-muted-dark,var(--color-zinc-500))]">Opening {filename ?? "the file"}…</div>;
+    return <div className="flex h-full items-center justify-center p-6 text-sm text-[color:var(--fancy-text-muted,var(--color-zinc-500))] dark:text-[color:var(--fancy-text-muted-dark,var(--color-zinc-400))]">Opening {filename ?? "the file"}…</div>;
   }
   if (state.status === "failed") {
     return (

@@ -18,12 +18,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
-- **Colours read the kit-wide `--fancy-*` tokens.** The toolbar, status bar, scrollbar and the `MarkdownEditor` preview now read react-fancy's semantic roles (`--fancy-surface`, `--fancy-text-muted`, ...) or its `--fancy-p-*` primitives, and fall back to the exact colour they painted before. Editor themes and the diff bars are not tokens and stay as they are. **What you have to do:** normally nothing. With no token set, every colour is the one it was. If your app already sets `--fancy-*` tokens for react-fancy, this package now follows them too, so look at it once after upgrading.
+- **Colours read the kit-wide `--fancy-*` tokens.** The toolbar, status bar, scrollbar and the `MarkdownEditor` preview now read react-fancy's semantic roles (`--fancy-surface`, `--fancy-text-muted`, ...) or its `--fancy-p-*` primitives, and fall back to the exact colour they painted before. Editor themes and the diff bars are not tokens and stay as they are. **What you have to do:** normally nothing. With no token set, the only colours that change are the ones listed under Fixed. If your app already sets `--fancy-*` tokens for react-fancy, this package now follows them too, so look at it once after upgrading.
 - An unregistered `theme` name now draws with `DARK_COLORS` from fancy-file-commons, the palette the built-in `dark` theme uses, instead of a second copy of the same colours. Nothing renders differently.
 - **CI: the lab-certificate gate verifies against the lab's rotated key list.**
   The lab's first signing key is retired: certificates it already issued still
   verify, and nothing new it signs ever can. Consumers do nothing.
 - CI: re-pin org third-party allowlist to 2614224
+
+### Fixed
+
+- **The file viewer's "Opening" message is readable in dark mode.** With no `--fancy-text-muted-dark` set, it was zinc-500 (3.7:1 on zinc-900); it is now zinc-400 (6.7:1), react-fancy's own value for that token. Nothing to do.
 
 ## [0.17.2] - 2026-11-16
 
