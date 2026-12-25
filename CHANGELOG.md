@@ -14,11 +14,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-25
+
 ### Changed
 
-- An unregistered `theme` name now draws with `DARK_COLORS` from fancy-file-commons, the palette the built-in `dark` theme registers, instead of a second hand-copied list of the same 20 colours. Nothing renders differently: the values were identical, and the three diff colours the copy lacked already fell back to the same values.
-- **Chrome colours read the kit-wide `--fancy-*` tokens.** Hex colours in this package's own chrome (panels, borders, text, focus and selection) now resolve through react-fancy's semantic roles (`--fancy-surface`, `--fancy-text-muted`, `--fancy-border-dark`, ...) or a `--fancy-p-*` primitive, with the same hex as the fallback. Package-local variables keep working and still win when set. **Nothing to do:** with no token set, every colour is unchanged. Document content, data colours and colours handed to a canvas or editor engine stay literal.
-- **Palette colour classes read `--fancy-*` tokens.** Each class became the react-fancy semantic role whose default it already was (`--fancy-text-muted`, `--fancy-surface-dark`, ...) or the tier-1 primitive for its step (`--fancy-p-neutral-200`, added in react-fancy). The fallback is the exact colour the class painted. **Nothing to do:** with no token set, nothing changes. Set the tokens to retheme this package along with the rest of the kit.
+- **Colours read the kit-wide `--fancy-*` tokens.** The toolbar, status bar, scrollbar and the `MarkdownEditor` preview now read react-fancy's semantic roles (`--fancy-surface`, `--fancy-text-muted`, ...) or its `--fancy-p-*` primitives, and fall back to the exact colour they painted before. Editor themes and the diff bars are not tokens and stay as they are. **What you have to do:** normally nothing. With no token set, every colour is the one it was. If your app already sets `--fancy-*` tokens for react-fancy, this package now follows them too, so look at it once after upgrading.
+- An unregistered `theme` name now draws with `DARK_COLORS` from fancy-file-commons, the palette the built-in `dark` theme uses, instead of a second copy of the same colours. Nothing renders differently.
 - **CI: the lab-certificate gate verifies against the lab's rotated key list.**
   The lab's first signing key is retired: certificates it already issued still
   verify, and nothing new it signs ever can. Consumers do nothing.
