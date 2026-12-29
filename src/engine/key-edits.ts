@@ -1,10 +1,25 @@
 export type Selection = [start: number, end: number];
 
+/**
+ * A piece of the text, by length and checksum. Never the piece itself: a string
+ * cut from a large text can keep all of that text in memory.
+ */
+export interface Piece {
+  length: number;
+  sum: number;
+}
+
+export function pieceOf(text: string, from = 0, to = text.length): Piece {
+  let sum = 0;
+  for (let i = from; i < to; i++) sum = (Math.imul(sum, 31) + text.charCodeAt(i)) | 0;
+  return { length: to - from, sum };
+}
+
 /** An edit one of our own keys made, and what was selected around it. */
 export interface KeyEdit {
   start: number;
-  removed: string;
-  inserted: string;
+  removed: Piece;
+  inserted: Piece;
   before: Selection;
   after: Selection;
 }
@@ -26,7 +41,7 @@ export function forgetUndone(edits: KeyEdits): void {
 }
 
 export function rememberEdit(edits: KeyEdits, edit: KeyEdit): void {
-  if (edit.removed === edit.inserted) return;
+  if (edit.removed.length === edit.inserted.length && edit.removed.sum === edit.inserted.sum) return;
   forgetUndone(edits);
   edits.list.push(edit);
   if (edits.list.length > KEPT) edits.list.shift();
@@ -34,11 +49,11 @@ export function rememberEdit(edits: KeyEdits, edit: KeyEdit): void {
 }
 
 /** Is `to` the text `from` with `out` at `start` replaced by `put`? */
-function turns(from: string, to: string, start: number, out: string, put: string): boolean {
+function turns(from: string, to: string, start: number, out: Piece, put: Piece): boolean {
   return (
     to.length - from.length === put.length - out.length &&
-    from.startsWith(out, start) &&
-    to.startsWith(put, start) &&
+    pieceOf(from, start, start + out.length).sum === out.sum &&
+    pieceOf(to, start, start + put.length).sum === put.sum &&
     from.slice(0, start) === to.slice(0, start) &&
     from.slice(start + out.length) === to.slice(start + put.length)
   );

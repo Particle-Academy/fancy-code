@@ -4,7 +4,7 @@ import { DARK_COLORS } from "@particle-academy/fancy-file-commons";
 import { getTheme } from "../themes";
 import { highlightCode } from "../engine/highlight";
 import { lineColumnToOffset } from "../engine/position";
-import { forgetUndone, noKeyEdits, rememberEdit, selectionAfter } from "../engine/key-edits";
+import { forgetUndone, noKeyEdits, pieceOf, rememberEdit, selectionAfter } from "../engine/key-edits";
 import { replaceText } from "../engine/replace-text";
 import { revealCaret } from "../engine/reveal-caret";
 import { countLineBreaks, sizeUnwrapped, type SizedText } from "../engine/size-textarea";
@@ -208,8 +208,8 @@ export function useEditorEngine({
     (ta: HTMLTextAreaElement, start: number, end: number, text: string, selectFrom: number, selectTo: number) => {
       rememberEdit(keyEditsRef.current, {
         start,
-        removed: ta.value.slice(start, end),
-        inserted: text,
+        removed: pieceOf(ta.value, start, end),
+        inserted: pieceOf(text),
         before: [ta.selectionStart, ta.selectionEnd],
         after: [selectFrom, selectTo],
       });

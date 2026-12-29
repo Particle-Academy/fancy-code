@@ -14,6 +14,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.18.6] - 2026-12-29
+
+### Fixed
+
+- **Many Enters or Tabs in a large file no longer fill the memory.** Since 0.18.5
+  the editor could keep a copy of the whole text for each of the last hundred: up
+  to 100 MB for a 1 MB file. It now keeps no text for them. Nothing to do.
+
 ## [0.18.5] - 2026-12-29
 
 ### Fixed

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { forgetUndone, noKeyEdits, rememberEdit, selectionAfter, type KeyEdit } from "./key-edits";
+import { forgetUndone, noKeyEdits, pieceOf, rememberEdit, selectionAfter, type KeyEdit } from "./key-edits";
 
-const enter = (at: number): KeyEdit => ({ start: at, removed: "", inserted: "\n", before: [at, at], after: [at + 1, at + 1] });
+const enter = (at: number): KeyEdit => ({ start: at, removed: pieceOf(""), inserted: pieceOf("\n"), before: [at, at], after: [at + 1, at + 1] });
 
 describe("selectionAfter", () => {
   it("tells the same change made twice apart by its place in the history", () => {
@@ -32,6 +32,23 @@ describe("selectionAfter", () => {
     selectionAfter(edits, "historyUndo", "a\nb", "ab");
     forgetUndone(edits);
     expect(edits).toEqual(noKeyEdits());
+  });
+
+  it("tells a piece from another one of the same length", () => {
+    const edits = noKeyEdits();
+    rememberEdit(edits, { start: 1, removed: pieceOf("  "), inserted: pieceOf(""), before: [3, 3], after: [1, 1] });
+    expect(selectionAfter(edits, "historyUndo", "ab", "axxb")).toBeNull();
+    expect(selectionAfter(edits, "historyUndo", "ab", "a  b")).toEqual([3, 3]);
+  });
+
+  it("keeps no text, which would keep the whole file in memory", () => {
+    const file = "    some code\n".repeat(100);
+    const edits = noKeyEdits();
+    rememberEdit(edits, { start: 0, removed: pieceOf(file, 0, 40), inserted: pieceOf(file.slice(4, 40)), before: [0, 40], after: [0, 36] });
+    const strings: string[] = [];
+    JSON.stringify(edits, (_key, value) => (typeof value === "string" && strings.push(value), value));
+    expect(edits.list).toHaveLength(1);
+    expect(strings).toEqual([]);
   });
 
   it("keeps the last hundred", () => {
