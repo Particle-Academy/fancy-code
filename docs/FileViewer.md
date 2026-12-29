@@ -48,10 +48,10 @@ import { FileViewer } from "@particle-academy/fancy-code";
 | fileKind | `FileKind` | — | Force the kind, bypassing detection |
 | lineNumbers | `boolean` | `true` | Line numbers in the text editor |
 | wordWrap | `boolean` | `false` | Wrap long lines in the text editor |
-| minHeight / maxHeight | `number` | — | Editor height bounds (px) |
+| minHeight / maxHeight | `number` | — | Editor height bounds (px). Past `maxHeight` a text file scrolls inside |
 | mediaProps | `Partial<MediaViewerProps>` | — | Extra props forwarded to `<MediaViewer>` |
 | className | `string` | — | Classes for the wrapper |
-| style | `CSSProperties` | — | Styles for the wrapper (e.g. a height for media) |
+| style | `CSSProperties` | — | Styles for the wrapper (e.g. a height, so media has a size and long text scrolls inside) |
 
 The wrapper carries stable handles: `data-fancy-file-viewer`, `data-kind`
 (`"text"` / `"media"`), and `data-media-kind` for media.

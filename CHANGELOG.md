@@ -14,6 +14,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- Docs: how to make a long text file scroll inside `FileViewer`. Give it a height
+  or a `maxHeight`; without one it is as tall as its text.
+
 ## [0.18.7] - 2026-12-29
 
 ### Fixed
