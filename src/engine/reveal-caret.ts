@@ -1,4 +1,4 @@
-import { countLineBreaks, measureText, PROBE_LIMIT } from "./size-textarea";
+import { countLineBreaks, measureText, PROBE_LIMIT, rowHeight } from "./size-textarea";
 
 /**
  * Scroll the caret into view: in the editor's panel, and in the page around it.
@@ -8,7 +8,7 @@ import { countLineBreaks, measureText, PROBE_LIMIT } from "./size-textarea";
  */
 export function revealCaret(ta: HTMLTextAreaElement, wrap: boolean): void {
   const style = getComputedStyle(ta);
-  const row = parseFloat(style.lineHeight);
+  const row = rowHeight(ta);
   if (!(row > 0) || !ta.parentNode) return;
   const paddingTop = parseFloat(style.paddingTop) || 0;
   const paddingBottom = parseFloat(style.paddingBottom) || 0;

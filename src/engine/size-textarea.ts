@@ -47,14 +47,9 @@ export function shortenedLines(before: string, after: string): string | null {
 export function sizeUnwrapped(ta: HTMLTextAreaElement, before: SizedText | null): SizedText {
   const text = ta.value;
   const style = getComputedStyle(ta);
-  const row = parseFloat(style.lineHeight);
-  if (row > 0) {
-    const padding = (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0);
-    ta.style.height = Math.ceil(Math.max(countLineBreaks(text) + 1, ta.rows) * row + padding) + "px";
-  } else {
-    ta.style.height = "auto";
-    ta.style.height = ta.scrollHeight + "px";
-  }
+  // The browser multiplies by the row height it draws with, at any zoom.
+  ta.rows = Math.max(countLineBreaks(text) + 1, 2);
+  ta.style.height = "auto";
 
   if (before && before.font === style.font && !isNarrower(ta, before.text, text)) {
     if (ta.scrollWidth > ta.clientWidth) ta.style.width = ta.scrollWidth + "px";
@@ -65,6 +60,26 @@ export function sizeUnwrapped(ta: HTMLTextAreaElement, before: SizedText | null)
     ta.style.width = width > ta.clientWidth ? width + "px" : "";
   }
   return { text, font: style.font };
+}
+
+/** Below this many rows, `offsetHeight` being a whole number costs more than it gives. */
+const ROWS_TO_MEASURE = 100;
+
+/**
+ * The height of one row as the browser draws it, in CSS pixels.
+ *
+ * Not the computed `line-height`: zoomed, the browser rounds each row to a
+ * fraction of a pixel, and over thousands of lines that adds up to whole rows.
+ * A textarea sized by `sizeUnwrapped` is that many real rows tall.
+ */
+export function rowHeight(ta: HTMLTextAreaElement): number {
+  const style = getComputedStyle(ta);
+  const computed = parseFloat(style.lineHeight);
+  if (ta.rows < ROWS_TO_MEASURE) return computed;
+  const padding = (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0);
+  const drawn = (ta.offsetHeight - padding) / ta.rows;
+  // Further off than rounding goes: something else sets the height.
+  return Math.abs(drawn - computed) < computed / 100 ? drawn : computed;
 }
 
 /** Whether the edit may have shortened the line that gave the textarea its width. */

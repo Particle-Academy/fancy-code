@@ -232,6 +232,9 @@ export function CodeEditorPanel({ className }: CodeEditorPanelProps) {
     maxHeight: _maxHeight,
   };
 
+  // As tall as `n` rows are drawn. `em` is only right until rows are rounded.
+  const tall = (n: number) => (drawn?.row ? `${n * drawn.row}px` : `${n * 1.5}em`);
+
   const isEmpty = textareaRef.current ? textareaRef.current.value.length === 0 : value.length === 0;
 
   let line = 0;
@@ -273,9 +276,9 @@ export function CodeEditorPanel({ className }: CodeEditorPanelProps) {
               width: gutterWidth,
             }}
           >
-            {numbersAbove > 0 && <div className="text-[13px]" style={{ height: `${numbersAbove * 1.5}em` }} />}
+            {numbersAbove > 0 && <div className="text-[13px]" style={{ height: tall(numbersAbove) }} />}
             {lineNumberElements}
-            {numbersBelow > 0 && <div className="text-[13px]" style={{ height: `${numbersBelow * 1.5}em` }} />}
+            {numbersBelow > 0 && <div className="text-[13px]" style={{ height: tall(numbersBelow) }} />}
           </div>
         )}
 
@@ -296,8 +299,8 @@ export function CodeEditorPanel({ className }: CodeEditorPanelProps) {
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-x-0 text-[13px] leading-[1.5]"
                 style={{
-                  top: `calc(0.625rem + ${rowsBefore(n) * 1.5}em)`,
-                  height: `${(rows?.[n - 1] ?? 1) * 1.5}em`,
+                  top: `calc(0.625rem + ${tall(rowsBefore(n))})`,
+                  height: tall(rows?.[n - 1] ?? 1),
                   backgroundColor: themeColors.selectionBackground,
                   opacity: 0.55,
                 }}
@@ -357,12 +360,12 @@ export function CodeEditorPanel({ className }: CodeEditorPanelProps) {
                 two empty boxes keep the room of the others. A text with no
                 colours is not drawn here at all: the textarea shows it. */}
             <code ref={codeRef} style={{ display: "block" }}>
-              <span ref={aboveRef} style={{ display: "block", height: `${linesAbove * 1.5}em` }} />
+              <span ref={aboveRef} style={{ display: "block", height: tall(linesAbove) }} />
               {plain && drawn && (
-                <span style={{ display: "block", height: `${(lineCount - linesAbove - linesBelow) * 1.5}em` }} />
+                <span style={{ display: "block", height: tall(lineCount - linesAbove - linesBelow) }} />
               )}
               {shownBlocks}
-              <span ref={belowRef} style={{ display: "block", height: `${linesBelow * 1.5}em` }} />
+              <span ref={belowRef} style={{ display: "block", height: tall(linesBelow) }} />
             </code>
           </pre>
 

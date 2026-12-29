@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 import { flushSync } from "react-dom";
+import { rowHeight } from "../engine/size-textarea";
 
 /** Lines `from` up to but not including `to`, counted from 0. */
 export interface LineRange {
   from: number;
   to: number;
+  /** The height of one row in CSS pixels, once it is measured. */
+  row?: number;
 }
 
 /** Room drawn above and below what is in view, in pixels. */
@@ -40,7 +43,7 @@ export function useDrawnLines(
     (now: boolean, all = false) => {
       const next = all ? null : linesInView(codeRef.current);
       const drawn = rangeRef.current;
-      if (next === drawn || (next && drawn && next.from === drawn.from && next.to === drawn.to)) return;
+      if (next === drawn || (next && drawn && isSame(next, drawn))) return;
       rangeRef.current = next;
       // In the same frame as the scroll, or a jump shows an empty frame.
       if (now) flushSync(() => setRange(next));
@@ -65,6 +68,9 @@ export function useDrawnLines(
     const panel = codeRef.current?.closest("[data-fancy-code-panel]");
     const resized = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(refresh);
     if (panel) resized?.observe(panel);
+    // Its rows get another height when the zoom changes.
+    const ta = panel?.querySelector("textarea");
+    if (ta) resized?.observe(ta);
     // The editor can also come into view with no scroll of its own: something
     // above it closes, or a dialog opens.
     const seen =
@@ -88,19 +94,29 @@ export function useDrawnLines(
   return enabled && onClient ? range : null;
 }
 
+/** A row height that moves the last line drawn by less than half a pixel is the same. */
+function isSame(a: LineRange, b: LineRange): boolean {
+  return a.from === b.from && a.to === b.to && Math.abs((a.row ?? 0) - (b.row ?? 0)) * a.to < 0.5;
+}
+
 function linesInView(code: HTMLElement | null): LineRange | null {
   const panel = code?.closest<HTMLElement>("[data-fancy-code-panel]");
-  if (!code || !panel) return null;
+  const ta = panel?.querySelector("textarea");
+  if (!code || !panel || !ta) return null;
   const box = panel.getBoundingClientRect();
-  // A CSS transform scales the boxes and not the line height.
-  const scale = panel.offsetHeight > 0 ? box.height / panel.offsetHeight : 0;
-  const row = parseFloat(getComputedStyle(code).lineHeight) * scale;
-  if (!(row > 0)) return null;
+  // A CSS transform scales the boxes and not the row height. Measured on the
+  // textarea, which is as tall as the text: `offsetHeight` is a whole number,
+  // and on the panel that rounding came to a hundred lines far down a long file.
+  const scale = ta.offsetHeight > 0 ? ta.getBoundingClientRect().height / ta.offsetHeight : 0;
+  const row = rowHeight(ta);
+  const step = row * scale * STEP;
+  if (!(step > 0)) return null;
   const top = code.getBoundingClientRect().top;
   const from = Math.max(box.top, 0) - MARGIN - top;
   const to = Math.min(box.bottom, window.innerHeight) + MARGIN - top;
   return {
-    from: Math.max(0, Math.floor(from / row / STEP) * STEP),
-    to: Math.max(0, Math.ceil(to / row / STEP) * STEP),
+    from: Math.max(0, Math.floor(from / step) * STEP),
+    to: Math.max(0, Math.ceil(to / step) * STEP),
+    row,
   };
 }

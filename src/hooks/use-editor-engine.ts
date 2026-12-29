@@ -7,7 +7,7 @@ import { lineColumnToOffset } from "../engine/position";
 import { forgetUndone, noKeyEdits, pieceOf, rememberEdit, selectionAfter } from "../engine/key-edits";
 import { replaceText } from "../engine/replace-text";
 import { revealCaret } from "../engine/reveal-caret";
-import { countLineBreaks, sizeUnwrapped, type SizedText } from "../engine/size-textarea";
+import { countLineBreaks, rowHeight, sizeUnwrapped, type SizedText } from "../engine/size-textarea";
 import type { ThemeColors } from "../themes/types";
 import type { Tokenizer } from "../engine/tokenizer";
 
@@ -143,6 +143,7 @@ export function useEditorEngine({
     }
     sizedRef.current = { text: ta.value, font: "", wordWrap };
     ta.style.width = "";
+    ta.removeAttribute("rows");
     ta.style.height = "auto";
     ta.style.height = ta.scrollHeight + "px";
   }, [wordWrap]);
@@ -256,7 +257,7 @@ export function useEditorEngine({
       const panel = ta.closest<HTMLElement>("[data-fancy-code-panel]");
       if (!panel) return;
       const cs = getComputedStyle(ta);
-      const lineHeight = parseFloat(cs.lineHeight) || 19.5;
+      const lineHeight = rowHeight(ta) || 19.5;
       const paddingTop = parseFloat(cs.paddingTop) || 0;
       const lineIndex = (ta.value.slice(0, offset).match(/\n/g) || []).length; // clamped (targetLine - 1)
       const textareaTopInPanel =

@@ -36,76 +36,68 @@ function type(value: string) {
 }
 
 describe("sizing the textarea", () => {
-  /** Every read of `scrollHeight` lays out the whole text. */
-  const countReads = () => {
-    let reads = 0;
-    vi.spyOn(HTMLTextAreaElement.prototype, "scrollHeight", "get").mockImplementation(function (this: HTMLTextAreaElement) {
-      reads++;
-      return this.value.length;
-    });
-    return () => reads;
-  };
-
-  it("measures once per edit", () => {
-    const reads = countReads();
-    render(<CodeEditor defaultValue="a"><CodeEditor.Panel /></CodeEditor>);
-    expect(reads()).toBe(1);
-    type("ab");
-    expect(reads()).toBe(2);
-    expect(area().style.height).toBe("2px");
+  it("is as many rows tall as the text has lines, without a measurement", () => {
+    const read = vi.spyOn(HTMLTextAreaElement.prototype, "scrollHeight", "get");
+    render(<CodeEditor defaultValue={text}><CodeEditor.Panel /></CodeEditor>);
+    expect(area().rows).toBe(1000);
+    expect(area().style.height).toBe("auto");
+    type(text + "\n");
+    expect(area().rows).toBe(1001);
+    expect(read).not.toHaveBeenCalled();
   });
 
   it("has the new size before the edit's event ends, when the browser scrolls to the caret", () => {
-    countReads();
     render(<CodeEditor defaultValue="a"><CodeEditor.Panel /></CodeEditor>);
-    let height = "";
-    const read = () => { height = area().style.height; };
+    let rows = 0;
+    const read = () => { rows = area().rows; };
     window.addEventListener("input", read);
-    type("abcd");
+    type("a\nb\nc\nd");
     window.removeEventListener("input", read);
-    expect(height).toBe("4px");
-  });
-
-  it("takes the height from the number of lines, without a measurement", () => {
-    const reads = countReads();
-    const real = window.getComputedStyle.bind(window);
-    vi.spyOn(window, "getComputedStyle").mockImplementation((el, pseudo) =>
-      el.tagName === "TEXTAREA" ? ({ lineHeight: "20px", paddingTop: "10px", paddingBottom: "10px", font: "" } as CSSStyleDeclaration) : real(el, pseudo));
-    render(<CodeEditor defaultValue={text}><CodeEditor.Panel /></CodeEditor>);
-    expect(area().style.height).toBe("20020px");
-    type(text + "\n");
-    expect(area().style.height).toBe("20040px");
-    expect(reads()).toBe(0);
+    expect(rows).toBe(4);
   });
 
   it("still follows the text when the host keeps the old value", () => {
-    countReads();
     render(<CodeEditor value="a" onChange={() => {}}><CodeEditor.Panel /></CodeEditor>);
-    type("abc");
-    expect(area().style.height).toBe("3px");
+    type("a\nb\nc");
+    expect(area().rows).toBe(3);
   });
 
-  it("measures a value that comes from outside", () => {
-    countReads();
+  it("follows a value that comes from outside", () => {
     render(<CodeEditor value="a"><CodeEditor.Panel /></CodeEditor>);
-    render(<CodeEditor value="abcde"><CodeEditor.Panel /></CodeEditor>);
-    expect(area().style.height).toBe("5px");
+    render(<CodeEditor value={"a\nb\nc\nd\ne"}><CodeEditor.Panel /></CodeEditor>);
+    expect(area().rows).toBe(5);
+  });
+
+  it("measures wrapped text, with no rows left over from before", () => {
+    vi.spyOn(HTMLTextAreaElement.prototype, "scrollHeight", "get").mockReturnValue(70);
+    render(<CodeEditor value={text}><CodeEditor.Toolbar /><CodeEditor.Panel /></CodeEditor>);
+    act(() => host.querySelector<HTMLElement>('[title="Enable Word Wrap"]')!.click());
+    expect(area().hasAttribute("rows")).toBe(false);
+    expect(area().style.height).toBe("70px");
   });
 });
 
 describe("drawing the lines in view", () => {
-  /** jsdom has no layout: a 500 px panel over rows of 20 px, scrolled by `scrolled`. */
+  /**
+   * jsdom has no layout: a 500 px panel over rows of `row` px, scrolled by
+   * `scrolled`. The computed line height is 20 px whatever is drawn.
+   */
   let scrolled = 0;
-  const layout = () => {
+  const layout = ({ row = 20, panel = 500 } = {}) => {
     scrolled = 0;
     const real = window.getComputedStyle.bind(window);
     vi.spyOn(window, "getComputedStyle").mockImplementation((el, pseudo) => {
       const style = real(el, pseudo);
-      return el.tagName === "CODE" ? ({ lineHeight: "20px" } as CSSStyleDeclaration) : style;
+      return el.tagName === "CODE" || el.tagName === "TEXTAREA" ? ({ lineHeight: "20px", font: "" } as CSSStyleDeclaration) : style;
     });
-    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(500);
+    const lines = () => area().value.split("\n").length;
+    const tall = (el: HTMLElement) => (el.tagName === "CODE" || el.tagName === "TEXTAREA" ? lines() * row : panel);
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+      return Math.round(tall(this));
+    });
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
-      return this.tagName === "CODE" ? new DOMRect(0, -scrolled, 100, 20_000) : new DOMRect(0, 0, 100, 500);
+      const inside = this.tagName === "CODE" || this.tagName === "TEXTAREA";
+      return new DOMRect(0, inside ? -scrolled : 0, 100, tall(this));
     });
   };
   const scrollTo = (y: number) =>
@@ -123,7 +115,7 @@ describe("drawing the lines in view", () => {
     expect(drawnText()).toContain("const v500 =");
     expect(drawnText()).not.toContain("const v0 =");
     const code = host.querySelector("pre code")!;
-    const room = [code.firstElementChild!, code.lastElementChild!].map((el) => parseFloat((el as HTMLElement).style.height) / 1.5);
+    const room = [code.firstElementChild!, code.lastElementChild!].map((el) => parseFloat((el as HTMLElement).style.height) / 20);
     expect(room[0] + room[1] + drawnText().split("\n").length - 1).toBe(1000);
   });
 
@@ -138,8 +130,31 @@ describe("drawing the lines in view", () => {
     expect(numbers()).toContain(501);
     expect(numbers()).not.toContain(1);
     const gutter = host.querySelector("[data-fancy-code-gutter]")!;
-    const room = [gutter.firstElementChild!, gutter.lastElementChild!].map((el) => parseFloat((el as HTMLElement).style.height) / 1.5);
+    const room = [gutter.firstElementChild!, gutter.lastElementChild!].map((el) => parseFloat((el as HTMLElement).style.height) / 20);
     expect(room[0] + room[1] + numbers().length).toBe(1000);
+  });
+
+  const long = "a\n".repeat(199_999) + "a";
+
+  it("draws the numbers in view far down a long text, in a panel with a fraction of a pixel", () => {
+    layout({ panel: 669.5 });
+    render(<CodeEditor value={long} language="plaintext"><CodeEditor.Panel /></CodeEditor>);
+    for (const line of [50_000, 99_900, 150_000, 199_960]) {
+      scrollTo((line - 1) * 20);
+      expect(numbers()).toEqual(expect.arrayContaining([line, line + 30]));
+    }
+  });
+
+  it("goes by the rows the browser draws, not by the computed line height", () => {
+    // What a zoom of 110% does: each row is rounded to a fraction of a pixel.
+    layout({ row: 19.99 });
+    render(<CodeEditor value={long} language="plaintext" highlightLines={[150_001]}><CodeEditor.Panel /></CodeEditor>);
+    scrollTo(149_999 * 19.99);
+    expect(numbers()).toEqual(expect.arrayContaining([150_000, 150_020]));
+    const above = host.querySelector("[data-fancy-code-gutter]")!.firstElementChild as HTMLElement;
+    expect(parseFloat(above.style.height)).toBeCloseTo((numbers()[0] - 1) * 19.99, 0);
+    const band = host.querySelector<HTMLElement>("[data-fancy-code-highlight-line]")!.style.top;
+    expect(Number(band.match(/[0-9.]+(?=px)/)![0])).toBeCloseTo(150_000 * 19.99, 0);
   });
 
   it("a text with no colours is shown by the textarea, with no copy of it", () => {

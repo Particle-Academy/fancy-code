@@ -14,6 +14,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.18.7] - 2026-12-29
+
+### Fixed
+
+- Line numbers were missing far down in a long file, from about line 100,000 on
+  (the exact line depends on the height of the panel). The lines in view were
+  worked out from a height rounded to a whole pixel. The coloured text of such a
+  file could be missing in the same way. Since 0.18.1.
+- With the page zoomed to a step such as 90% or 110%, line numbers, highlighted
+  lines and coloured text drifted away from the text you type in: by half a row
+  at line 1,000 and by 29 rows at line 50,000. They now use the row height the
+  browser really draws with, and so does scrolling to a line. Without word wrap
+  only. Nothing to change in an app.
+  - Known limit: in WebKit (Safari), zoomed, the text field itself places rows
+    unevenly somewhere past 20,000 lines, so line numbers still drift there. At
+    100% they are right.
+
 ## [0.18.6] - 2026-12-29
 
 ### Fixed
