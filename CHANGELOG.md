@@ -33,6 +33,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   0.85 s to 0.30 s. With word wrap all lines are still drawn, and a key takes
   about 40% less time. **If a test or script reads the text from `pre code`:** a
   long file is not all there any more. Read the `textarea`, or `getValue()`.
+  The `textarea` holds the whole text, also with `readOnly` and in `FileViewer`, so
+  the browser's search, a screen reader and an agent still reach the lines out of
+  view.
 
 ## [0.18.0] - 2026-12-25
 
