@@ -247,7 +247,9 @@ export function CodeEditorPanel({ className }: CodeEditorPanelProps) {
       className={cn("relative overflow-auto", className)}
       style={containerStyle}
     >
-      <div className="flex min-h-full">
+      {/* Drawn lines come and go, so the browser must not pick one to hold on to:
+          it would scroll after it when a long text is put in. */}
+      <div className="flex min-h-full" style={{ overflowAnchor: "none" }}>
         {/* Line numbers gutter */}
         {lineNumbers && (
           <div

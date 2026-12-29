@@ -14,6 +14,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.18.2] - 2026-12-28
+
+### Fixed
+
+- **The view no longer jumps when a script puts a long text in the editor.** In
+  0.18.1 it could move by many lines. The textarea is again resized inside the
+  edit's own event, as before 0.18.1, and still only once per edit. Nothing to do.
+
 ## [0.18.1] - 2026-12-28
 
 ### Fixed

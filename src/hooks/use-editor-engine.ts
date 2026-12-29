@@ -113,9 +113,6 @@ export function useEditorEngine({
   // The text and wrap mode the textarea was last sized for. Sizing makes the
   // browser lay out the whole text, so each edit does it once.
   const sizedRef = useRef<{ text: string; wordWrap: boolean } | null>(null);
-  // Bumped by every edit, so the effect below runs even when the host keeps the
-  // old `value` (or passes the new one later) and the textarea already changed.
-  const [edits, setEdits] = useState(0);
 
   // Auto-resize textarea to match content so caret is always visible
   const autoResize = useCallback(() => {
@@ -148,11 +145,12 @@ export function useEditorEngine({
     }
   }, [value]);
 
-  // Resize after the sync above: on mount, for a value from outside, and for an
-  // edit. An edit arrives here in the same commit as its new `value`.
+  // Resize after the sync above: on mount and for a value from outside. An edit
+  // was already sized inside its own event, before the browser scrolls to the
+  // caret: sized later, the view jumps.
   useEffect(() => {
     autoResize();
-  }, [value, edits, autoResize]);
+  }, [value, autoResize]);
 
   const updateCursorInfo = useCallback(() => {
     const ta = textareaRef.current;
@@ -174,9 +172,9 @@ export function useEditorEngine({
     // session.
     tabArmedRef.current = true;
     onChangeRef.current?.(ta.value);
-    setEdits((n) => n + 1);
+    autoResize();
     updateCursorInfo();
-  }, [updateCursorInfo]);
+  }, [autoResize, updateCursorInfo]);
 
   const handleSelect = useCallback(() => {
     updateCursorInfo();
@@ -289,7 +287,7 @@ export function useEditorEngine({
           ta.selectionStart = ta.selectionEnd = start + tabSize;
           onChangeRef.current?.(ta.value);
         }
-        setEdits((n) => n + 1);
+        autoResize();
         updateCursorInfo();
         return;
       }
@@ -314,12 +312,12 @@ export function useEditorEngine({
         ta.value = before + insertion + after;
         ta.selectionStart = ta.selectionEnd = start + insertion.length;
         onChangeRef.current?.(ta.value);
-        setEdits((n) => n + 1);
+        autoResize();
         updateCursorInfo();
         return;
       }
     },
-    [readOnly, tabSize, updateCursorInfo],
+    [readOnly, tabSize, autoResize, updateCursorInfo],
   );
 
   return {

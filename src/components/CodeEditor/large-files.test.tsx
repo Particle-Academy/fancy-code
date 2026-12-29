@@ -55,6 +55,17 @@ describe("sizing the textarea", () => {
     expect(area().style.height).toBe("2px");
   });
 
+  it("has the new size before the edit's event ends, when the browser scrolls to the caret", () => {
+    countReads();
+    render(<CodeEditor defaultValue="a"><CodeEditor.Panel /></CodeEditor>);
+    let height = "";
+    const read = () => { height = area().style.height; };
+    window.addEventListener("input", read);
+    type("abcd");
+    window.removeEventListener("input", read);
+    expect(height).toBe("4px");
+  });
+
   it("still follows the text when the host keeps the old value", () => {
     countReads();
     render(<CodeEditor value="a" onChange={() => {}}><CodeEditor.Panel /></CodeEditor>);
