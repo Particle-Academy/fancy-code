@@ -7,6 +7,8 @@ import {
   gutterDiffMark,
   hasDeletedAtEnd,
 } from "./diff-gutter";
+import { splitHtmlBlocks } from "../../engine/html-blocks";
+import { useDrawnLines } from "../../hooks/use-drawn-lines";
 import type { CodeEditorPanelProps } from "./CodeEditor.types";
 
 /** U+200B: gives the wrap probe one row of height and no width. */
@@ -94,11 +96,16 @@ export function CodeEditorPanel({ className }: CodeEditorPanelProps) {
   // naming none of this code. `_engineReturn` is typed `| null` and starts null,
   // so the transition is real rather than theoretical.
   //
-  // Reading the engine's fields inside the callback (rather than destructuring
-  // above) is what lets the hook run unconditionally.
+  // Its inputs are read off the engine one by one: the engine object is new on
+  // every render, and depending on it rebuilt every row at every render.
+  const gutterColors = engine?.themeColors;
+  const gutterLines = engine?.lineCount ?? 0;
+  const gutterActive = engine?.activeLine ?? 0;
   const lineNumberElements = useMemo(() => {
-    if (!engine || !lineNumbers) return null;
-    const { themeColors, lineCount, activeLine } = engine;
+    if (!gutterColors || !lineNumbers) return null;
+    const themeColors = gutterColors;
+    const lineCount = gutterLines;
+    const activeLine = gutterActive;
     const removed = diffRemovedColor(themeColors);
     const highlighted = new Set(highlightLines ?? []);
     const lines = [];
@@ -176,7 +183,14 @@ export function CodeEditorPanel({ className }: CodeEditorPanelProps) {
       );
     }
     return lines;
-  }, [engine, lineNumbers, diffAnnotations, highlightLines, rows]);
+  }, [gutterColors, gutterLines, gutterActive, lineNumbers, diffAnnotations, highlightLines, rows]);
+
+  const html = engine?.highlightedHtml ?? "";
+  const blocks = useMemo(() => splitHtmlBlocks(html + "\n"), [html]);
+  const codeRef = useRef<HTMLElement>(null);
+  const aboveRef = useRef<HTMLSpanElement>(null);
+  const belowRef = useRef<HTMLSpanElement>(null);
+  const drawn = useDrawnLines(codeRef, aboveRef, belowRef, hasEngine && !wordWrap);
 
   // Every hook is above this line.
   if (!engine) return null;
@@ -214,6 +228,18 @@ export function CodeEditorPanel({ className }: CodeEditorPanelProps) {
   };
 
   const isEmpty = textareaRef.current ? textareaRef.current.value.length === 0 : highlightedHtml.length === 0;
+
+  let line = 0;
+  let linesAbove = 0;
+  let linesBelow = 0;
+  const shownBlocks: React.ReactNode[] = [];
+  blocks.forEach((block, i) => {
+    const from = line;
+    line += block.lines;
+    if (drawn && line <= drawn.from) linesAbove += block.lines;
+    else if (drawn && from >= drawn.to) linesBelow += block.lines;
+    else shownBlocks.push(<span key={i} style={{ display: "block" }} dangerouslySetInnerHTML={{ __html: block.html }} />);
+  });
 
   return (
     <div
@@ -310,7 +336,14 @@ export function CodeEditorPanel({ className }: CodeEditorPanelProps) {
               overflowWrap: wordWrap ? "break-word" : "normal",
             }}
           >
-            <code dangerouslySetInnerHTML={{ __html: highlightedHtml + "\n" }} />
+            {/* In blocks of whole lines, so a key redraws one block and not the
+                whole text. Without wrap only the blocks in view are drawn, and
+                two empty boxes keep the room of the others. */}
+            <code ref={codeRef} style={{ display: "block" }}>
+              <span ref={aboveRef} style={{ display: "block", height: `${linesAbove * 1.5}em` }} />
+              {shownBlocks}
+              <span ref={belowRef} style={{ display: "block", height: `${linesBelow * 1.5}em` }} />
+            </code>
           </pre>
 
           {/* Placeholder */}

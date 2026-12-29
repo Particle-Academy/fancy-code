@@ -14,6 +14,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.18.1] - 2026-12-28
+
+### Fixed
+
+- **Typing in a large file is fast.** The editor measured and redrew the whole
+  text at every key. It now measures once per edit and, without word wrap, draws
+  only the coloured lines in view and some around them. A key in 200 KB of
+  TypeScript went from 0.61 s to 0.07 s on our machine, and opening the file from
+  0.85 s to 0.30 s. With word wrap all lines are still drawn, and a key takes
+  about 40% less time. **If a test or script reads the text from `pre code`:** a
+  long file is not all there any more. Read the `textarea`, or `getValue()`.
+
 ## [0.18.0] - 2026-12-25
 
 ### Changed

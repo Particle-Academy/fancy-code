@@ -110,10 +110,20 @@ export function useEditorEngine({
     return count;
   }, [value]);
 
+  // The text and wrap mode the textarea was last sized for. Sizing makes the
+  // browser lay out the whole text, so each edit does it once.
+  const sizedRef = useRef<{ text: string; wordWrap: boolean } | null>(null);
+  // Bumped by every edit, so the effect below runs even when the host keeps the
+  // old `value` (or passes the new one later) and the textarea already changed.
+  const [edits, setEdits] = useState(0);
+
   // Auto-resize textarea to match content so caret is always visible
   const autoResize = useCallback(() => {
     const ta = textareaRef.current;
     if (!ta) return;
+    const sized = sizedRef.current;
+    if (sized && sized.wordWrap === wordWrap && sized.text === ta.value) return;
+    sizedRef.current = { text: ta.value, wordWrap };
     ta.style.height = "auto";
     ta.style.height = ta.scrollHeight + "px";
 
@@ -126,7 +136,7 @@ export function useEditorEngine({
     }
   }, [wordWrap]);
 
-  // Sync textarea value and auto-resize when value changes
+  // Sync textarea value when it changes
   useEffect(() => {
     const ta = textareaRef.current;
     if (!ta) return;
@@ -136,9 +146,13 @@ export function useEditorEngine({
       ta.selectionStart = selectionStart;
       ta.selectionEnd = selectionEnd;
     }
-    // Always resize — handles initial mount and external value changes
+  }, [value]);
+
+  // Resize after the sync above: on mount, for a value from outside, and for an
+  // edit. An edit arrives here in the same commit as its new `value`.
+  useEffect(() => {
     autoResize();
-  }, [value, autoResize]);
+  }, [value, edits, autoResize]);
 
   const updateCursorInfo = useCallback(() => {
     const ta = textareaRef.current;
@@ -160,9 +174,9 @@ export function useEditorEngine({
     // session.
     tabArmedRef.current = true;
     onChangeRef.current?.(ta.value);
-    autoResize();
+    setEdits((n) => n + 1);
     updateCursorInfo();
-  }, [autoResize, updateCursorInfo]);
+  }, [updateCursorInfo]);
 
   const handleSelect = useCallback(() => {
     updateCursorInfo();
@@ -275,7 +289,7 @@ export function useEditorEngine({
           ta.selectionStart = ta.selectionEnd = start + tabSize;
           onChangeRef.current?.(ta.value);
         }
-        autoResize();
+        setEdits((n) => n + 1);
         updateCursorInfo();
         return;
       }
@@ -300,12 +314,12 @@ export function useEditorEngine({
         ta.value = before + insertion + after;
         ta.selectionStart = ta.selectionEnd = start + insertion.length;
         onChangeRef.current?.(ta.value);
-        autoResize();
+        setEdits((n) => n + 1);
         updateCursorInfo();
         return;
       }
     },
-    [readOnly, tabSize, autoResize, updateCursorInfo],
+    [readOnly, tabSize, updateCursorInfo],
   );
 
   return {
