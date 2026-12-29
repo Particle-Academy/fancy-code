@@ -1,9 +1,11 @@
-import { useEffect, useRef, useCallback, useState, useMemo, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useCallback, useState, useMemo, useSyncExternalStore, type RefObject } from "react";
 import { getLanguage } from "../languages";
 import { DARK_COLORS } from "@particle-academy/fancy-file-commons";
 import { getTheme } from "../themes";
 import { highlightCode } from "../engine/highlight";
 import { lineColumnToOffset } from "../engine/position";
+import { replaceText } from "../engine/replace-text";
+import { countLineBreaks, sizeUnwrapped, type SizedText } from "../engine/size-textarea";
 import type { ThemeColors } from "../themes/types";
 import type { Tokenizer } from "../engine/tokenizer";
 
@@ -28,6 +30,11 @@ export interface UseEditorEngineReturn {
   /** The text being edited. The panel measures soft-wrapped rows from it. */
   value: string;
   highlightedHtml: string;
+  /**
+   * The text has no colours, so the textarea shows its own text and
+   * `highlightedHtml` is empty. Never on the server: its HTML has no textarea text.
+   */
+  plain: boolean;
   lineCount: number;
   activeLine: number;
   themeColors: ThemeColors;
@@ -48,6 +55,11 @@ export interface UseEditorEngineReturn {
   scrollTop: number;
   scrollLeft: number;
 }
+
+const noSubscription = () => () => {};
+
+/** Where the line that holds `offset` starts. */
+const lineStart = (text: string, offset: number) => (offset === 0 ? 0 : text.lastIndexOf("\n", offset - 1) + 1);
 
 // An unregistered theme name draws with the dark palette, the one copy of it.
 const DEFAULT_COLORS: ThemeColors = DARK_COLORS;
@@ -89,8 +101,12 @@ export function useEditorEngine({
     return def?.tokenize ?? null;
   }, [language]);
 
+  const onClient = useSyncExternalStore(noSubscription, () => true, () => false);
+  const plain = !tokenizer && onClient;
+
   // Generate highlighted HTML
   const highlightedHtml = useMemo(() => {
+    if (plain) return "";
     if (!tokenizer) {
       // No tokenizer — just escape HTML
       return value
@@ -100,19 +116,13 @@ export function useEditorEngine({
     }
     const tokens = tokenizer(value);
     return highlightCode(value, tokens, themeColors);
-  }, [value, tokenizer, themeColors]);
+  }, [value, plain, tokenizer, themeColors]);
 
-  const lineCount = useMemo(() => {
-    let count = 1;
-    for (let i = 0; i < value.length; i++) {
-      if (value[i] === "\n") count++;
-    }
-    return count;
-  }, [value]);
+  const lineCount = useMemo(() => countLineBreaks(value) + 1, [value]);
 
   // The text and wrap mode the textarea was last sized for. Sizing makes the
   // browser lay out the whole text, so each edit does it once.
-  const sizedRef = useRef<{ text: string; wordWrap: boolean } | null>(null);
+  const sizedRef = useRef<(SizedText & { wordWrap: boolean }) | null>(null);
 
   // Auto-resize textarea to match content so caret is always visible
   const autoResize = useCallback(() => {
@@ -120,21 +130,19 @@ export function useEditorEngine({
     if (!ta) return;
     const sized = sizedRef.current;
     if (sized && sized.wordWrap === wordWrap && sized.text === ta.value) return;
-    sizedRef.current = { text: ta.value, wordWrap };
+    if (!wordWrap) {
+      sizedRef.current = { ...sizeUnwrapped(ta, sized && !sized.wordWrap ? sized : null), wordWrap };
+      return;
+    }
+    sizedRef.current = { text: ta.value, font: "", wordWrap };
+    ta.style.width = "";
     ta.style.height = "auto";
     ta.style.height = ta.scrollHeight + "px";
-
-    if (!wordWrap) {
-      // Shrink to 0 to measure true content width, then expand
-      ta.style.width = "0";
-      ta.style.width = ta.scrollWidth + "px";
-    } else {
-      ta.style.width = "";
-    }
   }, [wordWrap]);
 
-  // Sync textarea value when it changes
-  useEffect(() => {
+  // Sync textarea value when it changes. Before paint: without colours the
+  // textarea is the only place the text shows.
+  useLayoutEffect(() => {
     const ta = textareaRef.current;
     if (!ta) return;
     if (ta.value !== value) {
@@ -148,7 +156,7 @@ export function useEditorEngine({
   // Resize after the sync above: on mount and for a value from outside. An edit
   // was already sized inside its own event, before the browser scrolls to the
   // caret: sized later, the view jumps.
-  useEffect(() => {
+  useLayoutEffect(() => {
     autoResize();
   }, [value, autoResize]);
 
@@ -156,10 +164,8 @@ export function useEditorEngine({
     const ta = textareaRef.current;
     if (!ta) return;
     const pos = ta.selectionStart;
-    const textBefore = ta.value.slice(0, pos);
-    const line = (textBefore.match(/\n/g) || []).length + 1;
-    const lastNewline = textBefore.lastIndexOf("\n");
-    const col = pos - lastNewline;
+    const line = countLineBreaks(ta.value, pos) + 1;
+    const col = pos - lineStart(ta.value, pos) + 1;
     const selLen = Math.abs(ta.selectionEnd - ta.selectionStart);
     setActiveLine(line);
     onCursorChangeRef.current?.({ line, col, selectionLength: selLen });
@@ -171,10 +177,30 @@ export function useEditorEngine({
     // An edit (typing, paste, cut, drop, IME) arms Tab-indent for this focus
     // session.
     tabArmedRef.current = true;
-    onChangeRef.current?.(ta.value);
     autoResize();
+    // Reported by `edit`, once the caret is where it belongs.
+    if (editingRef.current) return;
+    onChangeRef.current?.(ta.value);
     updateCursorInfo();
   }, [autoResize, updateCursorInfo]);
+
+  /** One edit made by a key of ours: replace `start` to `end`, then select. */
+  const editingRef = useRef(false);
+  const edit = useCallback(
+    (ta: HTMLTextAreaElement, start: number, end: number, text: string, selectFrom: number, selectTo: number) => {
+      editingRef.current = true;
+      try {
+        replaceText(ta, start, end, text);
+      } finally {
+        editingRef.current = false;
+      }
+      ta.setSelectionRange(selectFrom, selectTo);
+      onChangeRef.current?.(ta.value);
+      autoResize();
+      updateCursorInfo();
+    },
+    [autoResize, updateCursorInfo],
+  );
 
   const handleSelect = useCallback(() => {
     updateCursorInfo();
@@ -244,51 +270,33 @@ export function useEditorEngine({
       if (e.key === "Tab") {
         e.preventDefault();
         const ta = e.currentTarget;
-        const start = ta.selectionStart;
-        const end = ta.selectionEnd;
+        const { value: text, selectionStart: start, selectionEnd: end } = ta;
         const spaces = " ".repeat(tabSize);
 
+        if (!e.shiftKey && start === end) {
+          edit(ta, start, end, spaces, start + tabSize, start + tabSize);
+          return;
+        }
+
+        // Whole lines, from the one the selection starts in to the one it ends in.
+        const from = lineStart(text, start);
+        const lineEnd = text.indexOf("\n", end);
+        const to = lineEnd === -1 ? text.length : lineEnd;
+        const lines = text.slice(from, to).split("\n");
         if (e.shiftKey) {
           // Dedent: remove leading spaces from selected lines
-          const lines = ta.value.split("\n");
-          const startLine = ta.value.slice(0, start).split("\n").length - 1;
-          const endLine = ta.value.slice(0, end).split("\n").length - 1;
-          let removed = 0;
-          for (let i = startLine; i <= endLine; i++) {
-            const match = lines[i].match(new RegExp(`^ {1,${tabSize}}`));
-            if (match) {
-              removed += match[0].length;
-              lines[i] = lines[i].slice(match[0].length);
-            }
-          }
-          const newValue = lines.join("\n");
-          ta.value = newValue;
-          ta.selectionStart = Math.max(0, start - (startLine === endLine ? removed : tabSize));
-          ta.selectionEnd = Math.max(0, end - removed);
-          onChangeRef.current?.(newValue);
-        } else if (start !== end) {
-          // Indent selected lines
-          const lines = ta.value.split("\n");
-          const startLine = ta.value.slice(0, start).split("\n").length - 1;
-          const endLine = ta.value.slice(0, end).split("\n").length - 1;
-          for (let i = startLine; i <= endLine; i++) {
-            lines[i] = spaces + lines[i];
-          }
-          const newValue = lines.join("\n");
-          ta.value = newValue;
-          ta.selectionStart = start + tabSize;
-          ta.selectionEnd = end + (endLine - startLine + 1) * tabSize;
-          onChangeRef.current?.(newValue);
+          const leading = new RegExp(`^ {1,${tabSize}}`);
+          const cuts = lines.map((line) => line.match(leading)?.[0].length ?? 0);
+          const cut = cuts.reduce((sum, n) => sum + n, 0);
+          const dedented = lines.map((line, i) => line.slice(cuts[i])).join("\n");
+          // The caret stays on its own line.
+          const lastLine = from + dedented.lastIndexOf("\n") + 1;
+          edit(ta, from, cut ? to : from, cut ? dedented : "", Math.max(from, start - cuts[0]), Math.max(lastLine, end - cut));
         } else {
-          // Insert tab at cursor
-          const before = ta.value.slice(0, start);
-          const after = ta.value.slice(end);
-          ta.value = before + spaces + after;
-          ta.selectionStart = ta.selectionEnd = start + tabSize;
-          onChangeRef.current?.(ta.value);
+          // Indent selected lines
+          const indented = lines.map((line) => spaces + line).join("\n");
+          edit(ta, from, to, indented, start + tabSize, end + lines.length * tabSize);
         }
-        autoResize();
-        updateCursorInfo();
         return;
       }
 
@@ -297,33 +305,26 @@ export function useEditorEngine({
         e.preventDefault();
         tabArmedRef.current = true;
         const ta = e.currentTarget;
-        const start = ta.selectionStart;
-        const end = ta.selectionEnd;
-        const before = ta.value.slice(0, start);
-        const after = ta.value.slice(end);
-        const currentLine = before.split("\n").pop() || "";
+        const { value: text, selectionStart: start, selectionEnd: end } = ta;
+        const currentLine = text.slice(lineStart(text, start), start);
         const indent = currentLine.match(/^(\s*)/)?.[1] || "";
 
         // Extra indent after { or (
-        const lastChar = before.trimEnd().slice(-1);
-        const extraIndent = (lastChar === "{" || lastChar === "(") ? " ".repeat(tabSize) : "";
+        const extraIndent = /[{(]/.test(text.slice(0, start).trimEnd().slice(-1)) ? " ".repeat(tabSize) : "";
 
         const insertion = "\n" + indent + extraIndent;
-        ta.value = before + insertion + after;
-        ta.selectionStart = ta.selectionEnd = start + insertion.length;
-        onChangeRef.current?.(ta.value);
-        autoResize();
-        updateCursorInfo();
+        edit(ta, start, end, insertion, start + insertion.length, start + insertion.length);
         return;
       }
     },
-    [readOnly, tabSize, autoResize, updateCursorInfo],
+    [readOnly, tabSize, edit],
   );
 
   return {
     textareaRef,
     value,
     highlightedHtml,
+    plain,
     lineCount,
     activeLine,
     themeColors,

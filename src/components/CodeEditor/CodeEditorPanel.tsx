@@ -88,6 +88,13 @@ export function CodeEditorPanel({ className }: CodeEditorPanelProps) {
   const lineCountNow = engine?.lineCount ?? -1;
   const rows = wordWrap && wrapRows && wrapRows.length === lineCountNow ? wrapRows : null;
 
+  // Without wrap line `n` starts at `n` rows, so only what is in view is drawn:
+  // the coloured text and the line numbers.
+  const codeRef = useRef<HTMLElement>(null);
+  const aboveRef = useRef<HTMLSpanElement>(null);
+  const belowRef = useRef<HTMLSpanElement>(null);
+  const drawn = useDrawnLines(codeRef, aboveRef, belowRef, hasEngine && !wordWrap);
+
   // This `useMemo` MUST run before the `!engine` guard below it.
   //
   // The guard used to come first, so a render without an engine ran ZERO hooks
@@ -101,6 +108,8 @@ export function CodeEditorPanel({ className }: CodeEditorPanelProps) {
   const gutterColors = engine?.themeColors;
   const gutterLines = engine?.lineCount ?? 0;
   const gutterActive = engine?.activeLine ?? 0;
+  const firstNumber = drawn ? Math.min(drawn.from, gutterLines) + 1 : 1;
+  const lastNumber = drawn ? Math.min(drawn.to, gutterLines) : gutterLines;
   const lineNumberElements = useMemo(() => {
     if (!gutterColors || !lineNumbers) return null;
     const themeColors = gutterColors;
@@ -109,7 +118,7 @@ export function CodeEditorPanel({ className }: CodeEditorPanelProps) {
     const removed = diffRemovedColor(themeColors);
     const highlighted = new Set(highlightLines ?? []);
     const lines = [];
-    for (let i = 1; i <= lineCount; i++) {
+    for (let i = firstNumber; i <= lastNumber; i++) {
       const mark = gutterDiffMark(diffAnnotations, i);
       // A soft-wrapped line is one gutter row as tall as all its visual rows:
       // the number sits on the first, the continuation rows stay blank.
@@ -183,21 +192,17 @@ export function CodeEditorPanel({ className }: CodeEditorPanelProps) {
       );
     }
     return lines;
-  }, [gutterColors, gutterLines, gutterActive, lineNumbers, diffAnnotations, highlightLines, rows]);
+  }, [gutterColors, gutterLines, gutterActive, firstNumber, lastNumber, lineNumbers, diffAnnotations, highlightLines, rows]);
 
   const html = engine?.highlightedHtml ?? "";
-  const blocks = useMemo(() => splitHtmlBlocks(html + "\n"), [html]);
-  const codeRef = useRef<HTMLElement>(null);
-  const aboveRef = useRef<HTMLSpanElement>(null);
-  const belowRef = useRef<HTMLSpanElement>(null);
-  const drawn = useDrawnLines(codeRef, aboveRef, belowRef, hasEngine && !wordWrap);
+  const plain = engine?.plain ?? false;
+  const blocks = useMemo(() => (plain ? [] : splitHtmlBlocks(html + "\n")), [plain, html]);
 
   // Every hook is above this line.
   if (!engine) return null;
 
   const {
     textareaRef,
-    highlightedHtml,
     lineCount,
     activeLine,
     themeColors,
@@ -227,11 +232,18 @@ export function CodeEditorPanel({ className }: CodeEditorPanelProps) {
     maxHeight: _maxHeight,
   };
 
-  const isEmpty = textareaRef.current ? textareaRef.current.value.length === 0 : highlightedHtml.length === 0;
+  const isEmpty = textareaRef.current ? textareaRef.current.value.length === 0 : value.length === 0;
 
   let line = 0;
   let linesAbove = 0;
   let linesBelow = 0;
+  const numbersAbove = firstNumber - 1;
+  const numbersBelow = lineCount - Math.max(lastNumber, numbersAbove);
+  if (plain && drawn) {
+    // Nothing to draw, but the boxes still tell when other lines come into view.
+    linesAbove = numbersAbove;
+    linesBelow = numbersBelow;
+  }
   const shownBlocks: React.ReactNode[] = [];
   blocks.forEach((block, i) => {
     const from = line;
@@ -261,7 +273,9 @@ export function CodeEditorPanel({ className }: CodeEditorPanelProps) {
               width: gutterWidth,
             }}
           >
+            {numbersAbove > 0 && <div className="text-[13px]" style={{ height: `${numbersAbove * 1.5}em` }} />}
             {lineNumberElements}
+            {numbersBelow > 0 && <div className="text-[13px]" style={{ height: `${numbersBelow * 1.5}em` }} />}
           </div>
         )}
 
@@ -340,9 +354,13 @@ export function CodeEditorPanel({ className }: CodeEditorPanelProps) {
           >
             {/* In blocks of whole lines, so a key redraws one block and not the
                 whole text. Without wrap only the blocks in view are drawn, and
-                two empty boxes keep the room of the others. */}
+                two empty boxes keep the room of the others. A text with no
+                colours is not drawn here at all: the textarea shows it. */}
             <code ref={codeRef} style={{ display: "block" }}>
               <span ref={aboveRef} style={{ display: "block", height: `${linesAbove * 1.5}em` }} />
+              {plain && drawn && (
+                <span style={{ display: "block", height: `${(lineCount - linesAbove - linesBelow) * 1.5}em` }} />
+              )}
               {shownBlocks}
               <span ref={belowRef} style={{ display: "block", height: `${linesBelow * 1.5}em` }} />
             </code>
@@ -369,12 +387,14 @@ export function CodeEditorPanel({ className }: CodeEditorPanelProps) {
             // holds focus, and a ring on a wrapper is invisible to a checker
             // (and to anyone who reads focus from the focused element).
             className={cn(
-              "relative m-0 block resize-none border-none bg-transparent p-2.5 text-[13px] leading-[1.5] text-transparent",
+              "relative m-0 block resize-none border-none bg-transparent p-2.5 text-[13px] leading-[1.5]",
+              !plain && "text-transparent",
               "focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--fancy-focus,var(--color-blue-500))] dark:focus-visible:ring-[color:var(--fancy-focus-dark,var(--color-blue-400))]",
               wordWrap ? "w-full" : "min-w-full",
             )}
             style={{
               caretColor: themeColors.cursorColor,
+              color: plain ? themeColors.foreground : undefined,
               minHeight: _minHeight ? _minHeight - 40 : 80,
               overflow: "hidden",
               whiteSpace: wordWrap ? "pre-wrap" : "pre",

@@ -14,6 +14,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.18.3] - 2026-12-29
+
+### Fixed
+
+- **Undo works after Enter, Tab and Shift+Tab.** Each of them replaced the whole
+  text, which threw away the browser's undo: Ctrl+Z could not go back past the last
+  one. They now change only the characters they touch. Nothing to do.
+- **Typing in a very large file is faster.** Without word wrap the height comes
+  from the number of lines, the width is measured again only when an edit may have
+  shortened the widest line, and only the line numbers in view are drawn. In 1 MB
+  of plain text a key went from 63 ms to 36 ms on our machine, Enter from 354 ms to
+  81 ms and opening the file from 0.84 s to 0.28 s. At 8 MB a key went from 416 ms to
+  304 ms and Enter from 3.2 s to 0.75 s. **If a test
+  or script reads `[data-fancy-code-gutter-line]`:** a long file does not have every
+  number there any more.
+- **A text without colours is drawn once.** With a language that has no colours, such
+  as `plaintext`, the `textarea` shows its own text and `pre code` stays empty, also
+  with word wrap. There, a key in 1 MB went from 265 ms to 126 ms. It looks the same as long as you import the package's `styles.css`,
+  as the README says. **If a test or script reads the text from `pre code`:** read the
+  `textarea`, or `getValue()`.
+- Shift+Tab with the caret at the start of an indented line keeps the caret on that
+  line. It moved to the line above.
+
 ## [0.18.2] - 2026-12-28
 
 ### Fixed

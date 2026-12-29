@@ -66,6 +66,18 @@ describe("sizing the textarea", () => {
     expect(height).toBe("4px");
   });
 
+  it("takes the height from the number of lines, without a measurement", () => {
+    const reads = countReads();
+    const real = window.getComputedStyle.bind(window);
+    vi.spyOn(window, "getComputedStyle").mockImplementation((el, pseudo) =>
+      el.tagName === "TEXTAREA" ? ({ lineHeight: "20px", paddingTop: "10px", paddingBottom: "10px", font: "" } as CSSStyleDeclaration) : real(el, pseudo));
+    render(<CodeEditor defaultValue={text}><CodeEditor.Panel /></CodeEditor>);
+    expect(area().style.height).toBe("20020px");
+    type(text + "\n");
+    expect(area().style.height).toBe("20040px");
+    expect(reads()).toBe(0);
+  });
+
   it("still follows the text when the host keeps the old value", () => {
     countReads();
     render(<CodeEditor value="a" onChange={() => {}}><CodeEditor.Panel /></CodeEditor>);
@@ -113,6 +125,42 @@ describe("drawing the lines in view", () => {
     const code = host.querySelector("pre code")!;
     const room = [code.firstElementChild!, code.lastElementChild!].map((el) => parseFloat((el as HTMLElement).style.height) / 1.5);
     expect(room[0] + room[1] + drawnText().split("\n").length - 1).toBe(1000);
+  });
+
+  const numbers = () => [...host.querySelectorAll("[data-fancy-code-gutter-line]")].map((el) => Number(el.getAttribute("data-fancy-code-gutter-line")));
+
+  it("draws the line numbers in view, and keeps the room of the rest", () => {
+    layout();
+    render(<CodeEditor value={text}><CodeEditor.Panel /></CodeEditor>);
+    expect(numbers()[0]).toBe(1);
+    expect(numbers()).not.toContain(500);
+    scrollTo(10_000);
+    expect(numbers()).toContain(501);
+    expect(numbers()).not.toContain(1);
+    const gutter = host.querySelector("[data-fancy-code-gutter]")!;
+    const room = [gutter.firstElementChild!, gutter.lastElementChild!].map((el) => parseFloat((el as HTMLElement).style.height) / 1.5);
+    expect(room[0] + room[1] + numbers().length).toBe(1000);
+  });
+
+  it("a text with no colours is shown by the textarea, with no copy of it", () => {
+    layout();
+    render(<CodeEditor value={text} language="plaintext"><CodeEditor.Panel /></CodeEditor>);
+    expect(drawnText()).toBe("");
+    expect(area().value).toBe(text);
+    expect(area().style.color).not.toBe("");
+    expect(area().className).not.toContain("text-transparent");
+    scrollTo(10_000);
+    expect(numbers()).toContain(501);
+  });
+
+  it("wrapped text with no colours has no copy either", () => {
+    render(<CodeEditor value={text} language="plaintext" wordWrap><CodeEditor.Panel /></CodeEditor>);
+    expect(drawnText()).toBe("");
+    expect(numbers()).toHaveLength(1000);
+  });
+
+  it("server HTML has the text with no colours, since its textarea is empty", () => {
+    expect(renderToString(<CodeEditor value={text} language="plaintext"><CodeEditor.Panel /></CodeEditor>)).toContain("v999");
   });
 
   it("draws everything while printing", () => {
