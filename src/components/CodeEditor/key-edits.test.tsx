@@ -114,6 +114,44 @@ describe("keys that edit", () => {
     }
   });
 
+  /** What the browser's undo and redo do: they set the text, select what we had replaced, and fire `input`. */
+  function history(inputType: string, text: string, from: number, to: number) {
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(area(), text);
+      area().setSelectionRange(from, to);
+      area().dispatchEvent(new InputEvent("input", { inputType, bubbles: true }));
+    });
+  }
+
+  it("undo and redo put the selection back, not the characters we replaced", () => {
+    browserEditing();
+    open("x\n  a");
+    press("Tab", 5, 5, true);
+    history("historyUndo", "x\n  a", 2, 5);
+    expect(caret()).toEqual([5, 5]);
+    history("historyRedo", "x\na", 2, 2);
+    expect(caret()).toEqual([3, 3]);
+    expect(onChange.mock.calls).toEqual([["x\na"], ["x\n  a"], ["x\na"]]);
+  });
+
+  it("redo of a Tab over lines selects them again", () => {
+    browserEditing();
+    open("a\nb");
+    press("Tab", 0, 3);
+    history("historyUndo", "a\nb", 0, 3);
+    history("historyRedo", "  a\n  b", 7, 7);
+    expect(caret()).toEqual([2, 7]);
+  });
+
+  it("leaves the browser's selection alone when it undoes something typed", () => {
+    browserEditing();
+    open("ab");
+    press("Enter", 1);
+    history("insertText", "a\nzb", 3, 3);
+    history("historyUndo", "a\nb", 2, 2);
+    expect(caret()).toEqual([2, 2]);
+  });
+
   it("Shift+Tab at the start of a line keeps the caret on that line", () => {
     open("x\n  a");
     press("Tab", 2, 2, true);

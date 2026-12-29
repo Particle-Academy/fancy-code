@@ -14,6 +14,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.18.5] - 2026-12-29
+
+### Fixed
+
+- **Undo and redo put your selection back after Enter, Tab and Shift+Tab.** After
+  undoing Shift+Tab the whole line was selected, so the next key typed over it.
+  Undo now gives back the cursor or selection from before the key, and redo the one
+  from after it. Nothing to do.
+
 ## [0.18.4] - 2026-12-29
 
 ### Fixed

@@ -4,6 +4,7 @@ import { DARK_COLORS } from "@particle-academy/fancy-file-commons";
 import { getTheme } from "../themes";
 import { highlightCode } from "../engine/highlight";
 import { lineColumnToOffset } from "../engine/position";
+import { forgetUndone, noKeyEdits, rememberEdit, selectionAfter } from "../engine/key-edits";
 import { replaceText } from "../engine/replace-text";
 import { revealCaret } from "../engine/reveal-caret";
 import { countLineBreaks, sizeUnwrapped, type SizedText } from "../engine/size-textarea";
@@ -40,7 +41,8 @@ export interface UseEditorEngineReturn {
   activeLine: number;
   themeColors: ThemeColors;
   handleKeyDown: (e: React.KeyboardEvent<HTMLTextAreaElement>) => void;
-  handleInput: () => void;
+  /** Give it the event: undo and redo need it to put the selection back. */
+  handleInput: (e?: { nativeEvent: Event }) => void;
   /**
    * Ends the focus session: disarms Tab-indent so the next Tab into the editor
    * moves focus rather than indenting. Wire to the textarea's `onBlur`.
@@ -125,6 +127,10 @@ export function useEditorEngine({
   // browser lay out the whole text, so each edit does it once.
   const sizedRef = useRef<(SizedText & { wordWrap: boolean }) | null>(null);
 
+  // The edits our own keys made, and the text the browser's next undo starts from.
+  const keyEditsRef = useRef(noKeyEdits());
+  const textRef = useRef(value);
+
   // Auto-resize textarea to match content so caret is always visible
   const autoResize = useCallback(() => {
     const ta = textareaRef.current;
@@ -149,9 +155,11 @@ export function useEditorEngine({
     if (ta.value !== value) {
       const { selectionStart, selectionEnd } = ta;
       ta.value = value;
+      keyEditsRef.current = noKeyEdits(); // the browser's undo is gone too
       ta.selectionStart = selectionStart;
       ta.selectionEnd = selectionEnd;
     }
+    textRef.current = value;
   }, [value]);
 
   // Resize after the sync above: on mount and for a value from outside. An edit
@@ -172,7 +180,7 @@ export function useEditorEngine({
     onCursorChangeRef.current?.({ line, col, selectionLength: selLen });
   }, []);
 
-  const handleInput = useCallback(() => {
+  const handleInput = useCallback((e?: { nativeEvent: Event }) => {
     const ta = textareaRef.current;
     if (!ta) return;
     // An edit (typing, paste, cut, drop, IME) arms Tab-indent for this focus
@@ -181,7 +189,16 @@ export function useEditorEngine({
     autoResize();
     // Reported by `edit`, once the caret is where it belongs.
     if (editingRef.current) return;
-    onChangeRef.current?.(ta.value);
+    const text = ta.value;
+    const step = (e?.nativeEvent as InputEvent | undefined)?.inputType;
+    if (step === "historyUndo" || step === "historyRedo") {
+      const selection = selectionAfter(keyEditsRef.current, step, textRef.current, text);
+      if (selection) ta.setSelectionRange(...selection);
+    } else {
+      forgetUndone(keyEditsRef.current);
+    }
+    textRef.current = text;
+    onChangeRef.current?.(text);
     updateCursorInfo();
   }, [autoResize, updateCursorInfo]);
 
@@ -189,6 +206,13 @@ export function useEditorEngine({
   const editingRef = useRef(false);
   const edit = useCallback(
     (ta: HTMLTextAreaElement, start: number, end: number, text: string, selectFrom: number, selectTo: number) => {
+      rememberEdit(keyEditsRef.current, {
+        start,
+        removed: ta.value.slice(start, end),
+        inserted: text,
+        before: [ta.selectionStart, ta.selectionEnd],
+        after: [selectFrom, selectTo],
+      });
       editingRef.current = true;
       try {
         replaceText(ta, start, end, text);
@@ -196,7 +220,8 @@ export function useEditorEngine({
         editingRef.current = false;
       }
       ta.setSelectionRange(selectFrom, selectTo);
-      onChangeRef.current?.(ta.value);
+      textRef.current = ta.value;
+      onChangeRef.current?.(textRef.current);
       autoResize();
       if (ta.selectionStart === ta.selectionEnd) revealCaret(ta, wordWrap);
       updateCursorInfo();
