@@ -96,6 +96,24 @@ describe("keys that edit", () => {
     });
   }
 
+  it("scrolls the caret into view after Enter, and leaves nothing behind", () => {
+    const real = window.getComputedStyle.bind(window);
+    vi.spyOn(window, "getComputedStyle").mockImplementation((el, pseudo) =>
+      el.tagName === "TEXTAREA" ? ({ lineHeight: "20px", paddingTop: "10px", paddingBottom: "10px", font: "" } as CSSStyleDeclaration) : real(el, pseudo));
+    const seen: string[] = [];
+    Object.defineProperty(HTMLElement.prototype, "scrollIntoView", { configurable: true, value(this: HTMLElement) { seen.push(this.style.top); } });
+    try {
+      open("a\nb\nc");
+      const before = area().parentElement!.childElementCount;
+      press("Enter", 5);
+      expect(area().value).toBe("a\nb\nc\n");
+      expect(seen).toEqual(["70px"]); // the fourth row
+      expect(area().parentElement!.childElementCount).toBe(before);
+    } finally {
+      Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
+    }
+  });
+
   it("Shift+Tab at the start of a line keeps the caret on that line", () => {
     open("x\n  a");
     press("Tab", 2, 2, true);

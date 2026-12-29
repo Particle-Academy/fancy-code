@@ -5,6 +5,7 @@ import { getTheme } from "../themes";
 import { highlightCode } from "../engine/highlight";
 import { lineColumnToOffset } from "../engine/position";
 import { replaceText } from "../engine/replace-text";
+import { revealCaret } from "../engine/reveal-caret";
 import { countLineBreaks, sizeUnwrapped, type SizedText } from "../engine/size-textarea";
 import type { ThemeColors } from "../themes/types";
 import type { Tokenizer } from "../engine/tokenizer";
@@ -197,9 +198,10 @@ export function useEditorEngine({
       ta.setSelectionRange(selectFrom, selectTo);
       onChangeRef.current?.(ta.value);
       autoResize();
+      if (ta.selectionStart === ta.selectionEnd) revealCaret(ta, wordWrap);
       updateCursorInfo();
     },
-    [autoResize, updateCursorInfo],
+    [autoResize, updateCursorInfo, wordWrap],
   );
 
   const handleSelect = useCallback(() => {

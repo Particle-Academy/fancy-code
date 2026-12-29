@@ -14,6 +14,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.18.4] - 2026-12-29
+
+### Fixed
+
+- **The view follows the cursor after Enter and Tab.** At the end of a file, or on
+  the last row in view, Enter put the cursor below what was shown, and it came back
+  only when a letter was typed. The same for Tab at the end of a long line. Now both
+  scroll it into view, in the editor and in the page around it. Nothing to do.
+
 ## [0.18.3] - 2026-12-29
 
 ### Fixed

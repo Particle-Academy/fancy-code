@@ -1,5 +1,5 @@
 /** Longest replaced text that is measured on its own. Above it the whole text is. */
-const PROBE_LIMIT = 20_000;
+export const PROBE_LIMIT = 20_000;
 
 /** What the textarea was last sized for. */
 export interface SizedText {
@@ -74,12 +74,21 @@ function isNarrower(ta: HTMLTextAreaElement, before: string, after: string): boo
   const lines = shortenedLines(before, after);
   if (lines === null) return false;
   if (lines.length > PROBE_LIMIT) return true;
-  const probe = ta.cloneNode(false) as HTMLTextAreaElement;
-  probe.removeAttribute("id");
-  Object.assign(probe.style, { position: "absolute", visibility: "hidden", width: "0", minWidth: "0", height: "0", minHeight: "0" });
-  probe.value = lines;
+  return measureText(ta, lines, "0").width >= width - 2;
+}
+
+/** The size `text` takes in a hidden textarea like `ta`, padding included. */
+export function measureText(ta: HTMLTextAreaElement, text: string, width: string): { width: number; height: number } {
+  // Not a clone: cloning a textarea copies its whole text.
+  const probe = ta.ownerDocument.createElement("textarea");
+  probe.className = ta.className;
+  probe.style.cssText = ta.style.cssText;
+  probe.rows = 1;
+  probe.tabIndex = -1;
+  Object.assign(probe.style, { position: "absolute", visibility: "hidden", width, minWidth: "0", height: "0", minHeight: "0" });
+  probe.value = text;
   ta.parentNode?.appendChild(probe);
-  const was = probe.scrollWidth;
+  const size = { width: probe.scrollWidth, height: probe.scrollHeight };
   probe.remove();
-  return was >= width - 2;
+  return size;
 }
