@@ -26,7 +26,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Line numbers were missing far down in a long file, from about line 100,000 on
   (the exact line depends on the height of the panel). The lines in view were
   worked out from a height rounded to a whole pixel. The coloured text of such a
-  file could be missing in the same way. Since 0.18.1.
+  file could be missing in the same way. Line numbers since 0.18.3, coloured
+  text since 0.18.1.
 - With the page zoomed to a step such as 90% or 110%, line numbers, highlighted
   lines and coloured text drifted away from the text you type in: by half a row
   at line 1,000 and by 29 rows at line 50,000. They now use the row height the
