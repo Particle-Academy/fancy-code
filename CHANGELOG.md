@@ -18,6 +18,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Docs: how to make a long text file scroll inside `FileViewer`. Give it a height
   or a `maxHeight`; without one it is as tall as its text.
+- Requires `@particle-academy/fancy-file-commons` 0.5.1 or later (was 0.4).
+  Change marks on a long file are much faster from that version on, and an older
+  lockfile could stay on 0.5.0. Nothing to do.
 
 ## [0.18.7] - 2026-12-29
 
